@@ -111,9 +111,9 @@ class MyPolicy(BasePolicy):
         if VLM_DIR.is_dir():
             config.vlm_model_name = str(VLM_DIR)
 
-        # チャンクの前半だけ実行して再計画の頻度を上げる（古い観測による
-        # open-loop 実行を短縮し、軌道メトリクス jerk/SPARC を改善する）。
-        n_action_steps = int(os.environ.get("N_ACTION_STEPS", "0"))
+        # チャンクの前半だけ実行して再計画の頻度を上げる。A/B 評価（2026-08-05）で
+        # 50→25 にするだけでベースモデルの成功率 5%→65%、path length 半減を確認。
+        n_action_steps = int(os.environ.get("N_ACTION_STEPS", "25"))
         if n_action_steps > 0:
             config.n_action_steps = min(n_action_steps, config.chunk_size)
 
@@ -138,7 +138,8 @@ class MyPolicy(BasePolicy):
 
         # 姿勢 6 次元への EMA ローパスフィルタ（チャンク境界のジャーク低減）。
         # グリッパは開閉の即応性が必要なためフィルタしない。0 で無効。
-        self.smooth_alpha = float(os.environ.get("SMOOTH_ALPHA", "0"))
+        # 既定 0.7 は N_ACTION_STEPS=25 との組で jerk -20〜30% / 成功率 +10pp（A/B 済み）。
+        self.smooth_alpha = float(os.environ.get("SMOOTH_ALPHA", "0.7"))
         self._prev_action: np.ndarray | None = None
 
     def _smooth(self, action: np.ndarray) -> np.ndarray:

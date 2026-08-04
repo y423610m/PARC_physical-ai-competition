@@ -1,0 +1,30 @@
+# ポリシーサーバーの依存（必須、削除しないでください）
+fastapi>=0.68
+uvicorn>=0.15
+msgpack>=1.0
+numpy>=1.19
+
+# --- SmolVLA (LeRobot v0.6.0) 推論の依存 ---
+# lerobot==0.6.0 は requires-python>=3.12 のため pip では入れず、
+# Python 3.10 でも動くようパッチした本体を vendor/lerobot に同梱している
+# （policy_server.py の MyPolicy が sys.path に追加する）。
+# 以下は lerobot 0.6.0 の core + [smolvla] extra 相当の依存（すべて py3.10 対応）。
+torch>=2.7,<2.12
+# torchvision は入れない: 学習用 transform のみで推論には不要。採点側 venv の
+# CPU torch と CUDA 版 torchvision が混ざると C++ op 不整合で起動に失敗する
+# （vendor/lerobot は torchvision 不在でも import できるようパッチ済み）
+opencv-python-headless>=4.9.0,<4.14.0
+Pillow>=10.0.0,<13.0.0
+einops>=0.8.0,<0.9.0
+draccus==0.10.0
+huggingface-hub>=1.0.0,<2.0.0
+requests>=2.32.0,<3.0.0
+gymnasium>=1.1.1,<2.0.0
+safetensors>=0.4.3,<1.0.0
+packaging>=24.2,<26.0
+termcolor>=2.4.0,<4.0.0
+tqdm>=4.66.0,<5.0.0
+transformers>=5.4.0,<5.6.0
+accelerate>=1.14.0,<2.0.0
+num2words>=0.5.14,<0.6.0
+typing_extensions>=4.10

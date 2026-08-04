@@ -1,0 +1,19 @@
+# 主催者配布キット（独立した git リポジトリ。ローカル変更はそちらの local ブランチで管理）
+PARC2026_pre/
+
+# venv / キャッシュ
+train0/.venv/
+__pycache__/
+*.pyc
+
+# 生成物（モデル・データ・成果物。再生成可能 or 巨大）
+train0/model_weights/
+train0/outputs/
+train0/rollouts/
+train0/datasets/
+train0/viz/
+train0/submission*.zip
+train0/submission-latest.zip
+
+# ローカル設定
+.claude/

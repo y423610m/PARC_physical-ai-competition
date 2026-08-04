@@ -1,0 +1,16 @@
+[project]
+name = "train0"
+version = "0.1.0"
+description = "PARC 2026 Track 1 — SmolVLA training workspace"
+requires-python = ">=3.12"
+dependencies = [
+    "lerobot[smolvla,dataset]==0.6.0",
+    "torchcodec",
+    "tensorboard",
+    "peft>=0.13",
+    "fastapi>=0.68",
+    "uvicorn>=0.15",
+    "msgpack>=1.0",
+    "numpy",
+    "huggingface_hub",
+]

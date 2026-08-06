@@ -20,14 +20,8 @@ from typing import TYPE_CHECKING
 
 import torch
 import torch.nn as nn
-try:
-    import torchvision.transforms.functional as tvf
-except Exception:  # 推論専用環境: torchvision 不在でも import 可能にする
-    pass
-try:
-    from torchvision.transforms.functional import InterpolationMode
-except Exception:  # 推論専用環境: torchvision 不在でも import 可能にする
-    pass
+import torchvision.transforms.functional as tvf
+from torchvision.transforms.functional import InterpolationMode
 
 from lerobot.utils.import_utils import _transformers_available, require_package
 

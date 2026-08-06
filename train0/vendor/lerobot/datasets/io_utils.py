@@ -27,10 +27,7 @@ import torch
 from datasets import Dataset
 from datasets.table import embed_table_storage
 from PIL import Image as PILImage
-try:
-    from torchvision import transforms
-except Exception:  # 推論専用環境: torchvision 不在でも import 可能にする
-    pass
+from torchvision import transforms
 
 from lerobot.utils.io_utils import load_json, write_json
 from lerobot.utils.utils import SuppressProgressBars, flatten_dict, unflatten_dict

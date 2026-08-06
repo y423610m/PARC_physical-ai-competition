@@ -19,19 +19,11 @@ from dataclasses import dataclass, field
 from typing import Any
 
 import torch
-
-try:
-    from torchvision.transforms import v2
-    from torchvision.transforms.v2 import (
-        Transform,
-        functional as F,  # noqa: N812
-    )
-except Exception:  # 推論専用環境向け: torchvision が無い/torch と不整合でも import 可能にする
-    v2 = None
-    F = None
-
-    class Transform(torch.nn.Module):  # type: ignore[no-redef]
-        """torchvision 不在時のクラス定義用スタブ（学習用 transform は推論では未使用）。"""
+from torchvision.transforms import v2
+from torchvision.transforms.v2 import (
+    Transform,
+    functional as F,  # noqa: N812
+)
 
 
 class RandomSubsetApply(Transform):

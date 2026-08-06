@@ -28,19 +28,10 @@ import einops
 import numpy as np
 import torch
 import torch.nn.functional as F  # noqa: N812
-try:
-    import torchvision
-except Exception:  # 推論専用環境: torchvision 不在でも import 可能にする
-    pass
+import torchvision
 from torch import Tensor, nn
-try:
-    from torchvision.models._utils import IntermediateLayerGetter
-except Exception:  # 推論専用環境: torchvision 不在でも import 可能にする
-    pass
-try:
-    from torchvision.ops.misc import FrozenBatchNorm2d
-except Exception:  # 推論専用環境: torchvision 不在でも import 可能にする
-    pass
+from torchvision.models._utils import IntermediateLayerGetter
+from torchvision.ops.misc import FrozenBatchNorm2d
 
 from lerobot.utils.constants import ACTION, OBS_ENV_STATE, OBS_IMAGES, OBS_STATE
 

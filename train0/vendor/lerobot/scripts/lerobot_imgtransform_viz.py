@@ -33,10 +33,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import draccus
-try:
-    from torchvision.transforms import ToPILImage
-except Exception:  # 推論専用環境: torchvision 不在でも import 可能にする
-    pass
+from torchvision.transforms import ToPILImage
 
 from lerobot.configs import DatasetConfig
 from lerobot.datasets import LeRobotDataset

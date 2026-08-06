@@ -21,10 +21,7 @@ from typing import TYPE_CHECKING, Any, Protocol, TypeVar, runtime_checkable
 
 import numpy as np
 import torch
-try:
-    import torchvision.transforms.functional as F  # noqa: N812
-except Exception:  # 推論専用環境向け: HIL-SERL の画像クロップは SmolVLA 推論では未使用
-    F = None
+import torchvision.transforms.functional as F  # noqa: N812
 
 from lerobot.configs import PipelineFeatureType, PolicyFeature
 from lerobot.teleoperators.utils import TeleopEvents

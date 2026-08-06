@@ -24,7 +24,7 @@ except ImportError:
 
 import logging
 from dataclasses import dataclass, field
-from typing import Any, ClassVar
+from typing_extensions import Any, ClassVar, Self
 
 import numpy as np
 

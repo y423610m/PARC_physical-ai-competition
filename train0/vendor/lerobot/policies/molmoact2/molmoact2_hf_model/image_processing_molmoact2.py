@@ -18,10 +18,7 @@
 import einops
 import numpy as np
 import torch
-try:
-    import torchvision.transforms
-except Exception:  # 推論専用環境: torchvision 不在でも import 可能にする
-    pass
+import torchvision.transforms
 from transformers.feature_extraction_utils import BatchFeature
 from transformers.image_processing_utils import BaseImageProcessor, get_size_dict
 from transformers.image_transforms import convert_to_rgb

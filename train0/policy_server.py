@@ -111,11 +111,6 @@ class MyPolicy(BasePolicy):
         if VLM_DIR.is_dir():
             config.vlm_model_name = str(VLM_DIR)
 
-        # チャンクの前半だけ実行して再計画の頻度を上げる。A/B 評価（2026-08-05）で
-        # 50→25 にするだけでベースモデルの成功率 5%→65%、path length 半減を確認。
-        n_action_steps = int(os.environ.get("N_ACTION_STEPS", "0"))
-        if n_action_steps > 0:
-            config.n_action_steps = min(n_action_steps, config.chunk_size)
 
         self.policy = SmolVLAPolicy.from_pretrained(MODEL_DIR, config=config)
         self.policy.to(self.device)
@@ -135,24 +130,6 @@ class MyPolicy(BasePolicy):
 
         self.agent_keys, self.wrist_key = self._resolve_image_keys(config)
         self.instruction = ""
-
-        # 姿勢 6 次元への EMA ローパスフィルタ（チャンク境界のジャーク低減）。
-        # グリッパは開閉の即応性が必要なためフィルタしない。0 で無効。
-        # 既定 0.7 は N_ACTION_STEPS=25 との組で jerk -20〜30% / 成功率 +10pp（A/B 済み）。
-        self.smooth_alpha = float(os.environ.get("SMOOTH_ALPHA", "0"))
-        self._prev_action: np.ndarray | None = None
-
-    def _smooth(self, action: np.ndarray) -> np.ndarray:
-        if self.smooth_alpha <= 0 or self.smooth_alpha >= 1:
-            return action
-        if self._prev_action is not None:
-            action = action.copy()
-            action[:6] = (
-                self.smooth_alpha * action[:6]
-                + (1.0 - self.smooth_alpha) * self._prev_action[:6]
-            )
-        self._prev_action = action
-        return action
 
     def _resolve_image_keys(self, config) -> tuple[list[str], str | None]:
         """モデルが期待する画像キーを決める。
@@ -216,13 +193,11 @@ class MyPolicy(BasePolicy):
             action = self.policy.select_action(batch)
             action = self.postprocessor(action)
 
-        raw = np.asarray(action.squeeze(0).float().cpu().numpy()[:7], dtype=np.float32)
-        return self._smooth(raw)
+        return np.asarray(action.squeeze(0).float().cpu().numpy()[:7], dtype=np.float32)
 
     def reset(self, instruction: str = "") -> None:
         self.instruction = instruction
         self.policy.reset()  # action chunk キューをクリア
-        self._prev_action = None  # EMA フィルタもエピソード境界でリセット
 
 
 # ============================================================

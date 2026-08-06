@@ -10,9 +10,7 @@ numpy>=1.19
 # （policy_server.py の MyPolicy が sys.path に追加する）。
 # 以下は lerobot 0.6.0 の core + [smolvla] extra 相当の依存（すべて py3.10 対応）。
 torch>=2.7,<2.12
-# torchvision は入れない: 学習用 transform のみで推論には不要。採点側 venv の
-# CPU torch と CUDA 版 torchvision が混ざると C++ op 不整合で起動に失敗する
-# （vendor/lerobot は torchvision 不在でも import できるようパッチ済み）
+torchvision>=0.22.0,<0.27.0
 opencv-python-headless>=4.9.0,<4.14.0
 Pillow>=10.0.0,<13.0.0
 einops>=0.8.0,<0.9.0

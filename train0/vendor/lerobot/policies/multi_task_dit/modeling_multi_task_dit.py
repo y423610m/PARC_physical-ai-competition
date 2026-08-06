@@ -33,10 +33,7 @@ import einops
 import torch
 import torch.nn as nn
 import torch.nn.functional as F  # noqa: N812
-try:
-    import torchvision
-except Exception:  # 推論専用環境: torchvision 不在でも import 可能にする
-    pass
+import torchvision
 from torch import Tensor
 
 from lerobot.utils.import_utils import _diffusers_available, _transformers_available, require_package

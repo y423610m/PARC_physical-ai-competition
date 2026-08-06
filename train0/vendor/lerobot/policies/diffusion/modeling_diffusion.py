@@ -29,10 +29,7 @@ import einops
 import numpy as np
 import torch
 import torch.nn.functional as F  # noqa: N812
-try:
-    import torchvision
-except Exception:  # 推論専用環境: torchvision 不在でも import 可能にする
-    pass
+import torchvision
 from torch import Tensor, nn
 
 from lerobot.utils.constants import ACTION, OBS_ENV_STATE, OBS_IMAGES, OBS_STATE

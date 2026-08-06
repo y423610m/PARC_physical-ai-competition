@@ -21,10 +21,7 @@ from pathlib import Path
 
 import cv2
 import torch
-try:
-    import torchvision.transforms.functional as F  # type: ignore  # noqa: N812
-except Exception:  # 推論専用環境: torchvision 不在でも import 可能にする
-    pass
+import torchvision.transforms.functional as F  # type: ignore  # noqa: N812
 from tqdm import tqdm  # type: ignore
 
 from lerobot.datasets import LeRobotDataset

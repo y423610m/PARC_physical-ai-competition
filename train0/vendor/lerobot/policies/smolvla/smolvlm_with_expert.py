@@ -96,19 +96,7 @@ class SmolVLMWithExpertModel(nn.Module):
         else:
             config = AutoConfig.from_pretrained(model_id)
             self.vlm = SmolVLMForConditionalGeneration(config=config)
-        try:
-            self.processor = AutoProcessor.from_pretrained(model_id)
-        except Exception:
-            # torchvision 不在環境向けフォールバック。SmolVLA の推論が使うのは
-            # processor.tokenizer だけ（画像は lerobot 側の前処理でテンソル化済みで、
-            # SmolVLM の image/video processor は通らない）。
-            from types import SimpleNamespace
-
-            from transformers import AutoTokenizer
-
-            self.processor = SimpleNamespace(
-                tokenizer=AutoTokenizer.from_pretrained(model_id)
-            )
+        self.processor = AutoProcessor.from_pretrained(model_id)
         if num_vlm_layers > 0:
             print(f"Reducing the number of VLM layers to {num_vlm_layers} ...")
             self.get_vlm_model().text_model.layers = self.get_vlm_model().text_model.layers[:num_vlm_layers]

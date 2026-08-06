@@ -27,10 +27,7 @@ import einops
 import numpy as np
 import requests
 import torch
-try:
-    import torchvision.transforms
-except Exception:  # 推論専用環境: torchvision 不在でも import 可能にする
-    pass
+import torchvision.transforms
 from transformers.feature_extraction_utils import BatchFeature
 from transformers.image_utils import (
     IMAGENET_STANDARD_MEAN,

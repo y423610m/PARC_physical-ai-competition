@@ -24,15 +24,9 @@ from typing import TYPE_CHECKING, Any
 import cv2
 import numpy as np
 import torch
-try:
-    import torchvision.transforms.v2.functional as tv_functional
-except Exception:  # 推論専用環境: torchvision 不在でも import 可能にする
-    pass
+import torchvision.transforms.v2.functional as tv_functional
 from einops import rearrange
-try:
-    from torchvision.transforms import InterpolationMode
-except Exception:  # 推論専用環境: torchvision 不在でも import 可能にする
-    pass
+from torchvision.transforms import InterpolationMode
 
 from lerobot.utils.import_utils import _datasets_available, _transformers_available, require_package
 

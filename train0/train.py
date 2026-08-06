@@ -243,6 +243,8 @@ def run_training(args: argparse.Namespace, base_model: Path, episodes: list[int]
         ),
         PYTHONUNBUFFERED="1",
         TOKENIZERS_PARALLELISM="false",
+        # xet バックエンドはこの回線で CAS エラーを繰り返すため通常 HTTP に固定する
+        HF_HUB_DISABLE_XET="1",
     )
     # torchcodec は FFmpeg の共有ライブラリを必要とする（pixi global install ffmpeg で供給）
     ffmpeg_lib = Path.home() / ".pixi" / "envs" / "ffmpeg" / "lib"

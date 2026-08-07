@@ -83,16 +83,6 @@ def install_vlm_assets(dst: Path) -> Path:
             if path.is_file() and not path.name.endswith((".safetensors", ".bin")):
                 shutil.copy2(path, dst / path.name)
 
-    # 画像プロセッサを PIL バックエンドに固定する。既定の torchvision バックエンドは
-    # 採点側 venv の CPU torch と CUDA torchvision が混ざると起動に失敗するため、
-    # torchvision を requirements から外し PIL 実装を使う。
-    import json
-
-    pre_cfg = dst / "preprocessor_config.json"
-    if pre_cfg.is_file():
-        cfg = json.loads(pre_cfg.read_text())
-        cfg["image_processor_type"] = "SmolVLMImageProcessorPil"
-        pre_cfg.write_text(json.dumps(cfg, indent=2))
     return dst
 
 

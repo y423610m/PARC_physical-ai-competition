@@ -52,6 +52,7 @@ def main() -> None:
     import matplotlib.pyplot as plt
     import numpy as np
 
+    from libero_naming import base_bddl, instruction_for
     from pipeline.config import EvalConfig
     from pipeline.environment import EnvironmentManager, parse_obj_of_interest
     from pipeline.remote_policy import RemotePolicyClient
@@ -83,7 +84,7 @@ def main() -> None:
 
     args.out.mkdir(parents=True, exist_ok=True)
     env = manager.create_env(task)
-    obj_of_interest = parse_obj_of_interest(task.bddl_file)
+    obj_of_interest = parse_obj_of_interest(base_bddl(task.bddl_file))
     init_states = np.asarray(task.init_states)
 
     try:
@@ -107,7 +108,7 @@ def main() -> None:
             }
             max_disp: dict[str, float] = {}
 
-            policy.reset(instruction=task.language, seed=args.seed + ep)
+            policy.reset(instruction=instruction_for(task.bddl_file) or task.language, seed=args.seed + ep)
 
             frames = []
             ee_positions, gripper_log, actions_log = [], [], []

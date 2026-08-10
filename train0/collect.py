@@ -20,6 +20,7 @@ visualize.py と同じく **評価 venv**（PARC2026_pre の env.sh）で動か�
 
 import argparse
 import json
+import re
 import sys
 import time
 from pathlib import Path
@@ -39,8 +40,14 @@ def parse_args() -> argparse.Namespace:
         help="収集対象のベンチマークスイート（libero_t1 も指定可）",
     )
     p.add_argument("--tasks", nargs="+", default=None, help="タスク名で絞り込み（省略時は全タスク）")
+    def _regex(v: str):
+        try:
+            return re.compile(v)
+        except re.error as e:
+            raise argparse.ArgumentTypeError(f"不正な正規表現: {v!r} ({e})")
+
     p.add_argument(
-        "--name-filter", default=None,
+        "--name-filter", type=_regex, default=None,
         help="タスク名の正規表現フィルタ（例: '_view_' で視点摂動バリアントのみ収集）",
     )
     p.add_argument(
@@ -85,19 +92,9 @@ def main() -> None:
     t_start = time.time()
 
     from pipeline.environment import TaskInfo
+    from libero_naming import base_bddl, instruction_for, is_redundant_view_variant
 
     rng = np.random.default_rng(args.seed)
-
-    def base_bddl(path) -> str:
-        """view バリアントの仮想ファイル名を実在するベース bddl に解決する。
-
-        LIBERO-plus はカメラ視点/ノイズ摂動を bddl ファイルとしては持たず、
-        `<base>_view_<h>_<v>_<scale>_<rot>_<vert>_initstate_<n>[_noise_<m>].bddl`
-        という名前を環境側でパースして合成する（env_wrapper.py）。
-        存在チェックや obj_of_interest の読み出しはベース側を見る必要がある。
-        """
-        s = str(path)
-        return s.split("_view_")[0] + ".bddl" if "_view_" in s else s
 
     def sample_tasks(suite_name: str) -> list:
         """スイートからタスクをランダムサンプルする（遅延ロード）。
@@ -111,13 +108,15 @@ def main() -> None:
         order = rng.permutation(n) if args.max_tasks else range(n)
         picked = []
         skipped = 0
-        import re as _re
-
         for i in order:
             task = suite_obj.get_task(int(i))
             if args.tasks and task.name not in args.tasks:
                 continue
-            if args.name_filter and not _re.search(args.name_filter, task.name):
+            if args.name_filter and not args.name_filter.search(task.name):
+                continue
+            if is_redundant_view_variant(task.name):
+                # 恒等視点 + initstate 摂動はハーネスの init 復元で消えるためベースの重複
+                skipped += 1
                 continue
             bddl = suite_obj.get_task_bddl_file_path(int(i))
             if not Path(base_bddl(bddl)).is_file():
@@ -125,7 +124,7 @@ def main() -> None:
                 continue
             try:
                 init_states = suite_obj.get_task_init_states(int(i))
-            except FileNotFoundError:
+            except Exception:  # 一部スイート/バリアントは FileNotFoundError 以外でも落ちる
                 skipped += 1
                 continue
             picked.append(TaskInfo(
@@ -152,6 +151,7 @@ def main() -> None:
             try:
                 env = manager.create_env(task)
                 obj_of_interest = parse_obj_of_interest(base_bddl(task.bddl_file))
+                instruction = instruction_for(task.bddl_file) or task.language
                 init_states = np.asarray(task.init_states)
                 for ep in range(args.episodes_per_task):
                     env.reset()
@@ -171,7 +171,7 @@ def main() -> None:
                     }
                     max_disp: dict[str, float] = {}
 
-                    policy.reset(instruction=task.language, seed=args.seed + ep)
+                    policy.reset(instruction=instruction, seed=args.seed + ep)
 
                     front, wrist = [], []
                     eef_pos, eef_quat, grip = [], [], []
@@ -219,7 +219,7 @@ def main() -> None:
                             eef_quat=np.asarray(eef_quat, dtype=np.float32),
                             gripper_qpos=np.asarray(grip, dtype=np.float32),
                             actions=np.asarray(actions, dtype=np.float32),
-                            instruction=task.language,
+                            instruction=instruction,
                             task_name=task.name,
                             suite=suite,
                             success=success,

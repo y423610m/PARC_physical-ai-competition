@@ -114,6 +114,23 @@
 - RL ループの副産物: 累積 511 成功エピソード（`rollouts/`）、モデルスナップショット
   （`outputs/rl_runs/*/`, `outputs/rl_round3_model_20260804`）は保存済み
 
+
+### notebook レシピ実験（train1, 2026-08-10）
+
+主催者 ipynb と同一条件（Spatial10×5ep, 3000steps, batch1, lr3e-4）で学習し、
+seed 777 の 180 エピソード broad sweep で検証（すべて同一バリアント）:
+
+| 構成 | clean success |
+|---|---|
+| base raw | 5.0% |
+| base + smoothing | **27.8%** |
+| notebook 学習 + smoothing | 28.9% |
+
+→ **重みの寄与は +1.1pp（ノイズ範囲）**。改善のほぼ全てはサービング層（smoothing）由来。
+候補 zip `train1/submission_20260810_170844.zip`（ゲート PASS）は存在するが、
+「fine-tune は本番 3_Omni で 2 回 0 点」の事前情報に対しローカル優位は誤差 →
+提出価値は低い（提出するなら「最小 fine-tune でも 0 になるか」の情報目的のみ）。
+
 ## インフラ（再利用可能な資産）
 
 - pixi タスク: `train`（--resume/--dataset-root）/ `eval` / `viz` / `collect` /

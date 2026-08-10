@@ -17,6 +17,26 @@ cmd = "bash eval.sh"
 cwd = "train0"
 description = "policy_server を起動して Track1 評価（終了時にサーバー停止）。引数は pipeline へ渡る（例: pixi run eval -- --n-episodes 5 --tasks <task_id>）"
 
+[tasks.train1]
+cmd = "uv run train.py"
+cwd = "train1"
+description = "train1（notebook レシピ実験）: 引数なしで主催者 ipynb と同一条件の学習"
+
+[tasks.eval1]
+cmd = "bash eval.sh"
+cwd = "train1"
+description = "train1 のモデルで Track1 評価（サーバー自動起動/停止）"
+
+[tasks.viz1]
+cmd = "bash viz.sh"
+cwd = "train1"
+description = "train1 のモデルでロールアウト可視化"
+
+[tasks.zip1]
+cmd = "bash zip.sh"
+cwd = "train1"
+description = "train1 の提出 zip 作成（静的+動的検証ゲート付き）"
+
 [tasks.rl-loop]
 cmd = "uv run rl_loop.py"
 cwd = "train0"

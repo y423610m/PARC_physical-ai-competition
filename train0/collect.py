@@ -84,6 +84,17 @@ def main() -> None:
 
     rng = np.random.default_rng(args.seed)
 
+    def base_bddl(path) -> str:
+        """view バリアントの仮想ファイル名を実在するベース bddl に解決する。
+
+        LIBERO-plus はカメラ視点/ノイズ摂動を bddl ファイルとしては持たず、
+        `<base>_view_<h>_<v>_<scale>_<rot>_<vert>_initstate_<n>[_noise_<m>].bddl`
+        という名前を環境側でパースして合成する（env_wrapper.py）。
+        存在チェックや obj_of_interest の読み出しはベース側を見る必要がある。
+        """
+        s = str(path)
+        return s.split("_view_")[0] + ".bddl" if "_view_" in s else s
+
     def sample_tasks(suite_name: str) -> list:
         """スイートからタスクをランダムサンプルする（遅延ロード）。
 
@@ -101,7 +112,7 @@ def main() -> None:
             if args.tasks and task.name not in args.tasks:
                 continue
             bddl = suite_obj.get_task_bddl_file_path(int(i))
-            if not Path(bddl).is_file():
+            if not Path(base_bddl(bddl)).is_file():
                 skipped += 1
                 continue
             try:
@@ -132,7 +143,7 @@ def main() -> None:
 
             try:
                 env = manager.create_env(task)
-                obj_of_interest = parse_obj_of_interest(task.bddl_file)
+                obj_of_interest = parse_obj_of_interest(base_bddl(task.bddl_file))
                 init_states = np.asarray(task.init_states)
                 for ep in range(args.episodes_per_task):
                     env.reset()

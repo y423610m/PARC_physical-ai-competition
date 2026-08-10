@@ -40,6 +40,10 @@ def parse_args() -> argparse.Namespace:
     )
     p.add_argument("--tasks", nargs="+", default=None, help="タスク名で絞り込み（省略時は全タスク）")
     p.add_argument(
+        "--name-filter", default=None,
+        help="タスク名の正規表現フィルタ（例: '_view_' で視点摂動バリアントのみ収集）",
+    )
+    p.add_argument(
         "--max-tasks", type=int, default=30,
         help="スイートごとにランダムサンプルするタスク数（LIBERO-plus の各スイートは"
              "摂動バリアントを含めて約 2500 タスクあるため全件は非現実的）。0 で全タスク",
@@ -107,9 +111,13 @@ def main() -> None:
         order = rng.permutation(n) if args.max_tasks else range(n)
         picked = []
         skipped = 0
+        import re as _re
+
         for i in order:
             task = suite_obj.get_task(int(i))
             if args.tasks and task.name not in args.tasks:
+                continue
+            if args.name_filter and not _re.search(args.name_filter, task.name):
                 continue
             bddl = suite_obj.get_task_bddl_file_path(int(i))
             if not Path(base_bddl(bddl)).is_file():

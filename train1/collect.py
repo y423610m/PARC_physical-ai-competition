@@ -89,10 +89,17 @@ def main() -> None:
     policy.wait_for_server()
 
     stats = {"kept": 0, "goal_but_collision": 0, "no_goal": 0, "error": 0}
+    kept_by_family: dict[str, int] = {}
+    attempts_by_family: dict[str, int] = {}
     t_start = time.time()
 
     from pipeline.environment import TaskInfo
-    from libero_naming import base_bddl, instruction_for, is_redundant_view_variant
+    from libero_naming import (
+        base_bddl,
+        family_of,
+        instruction_for,
+        is_redundant_view_variant,
+    )
 
     rng = np.random.default_rng(args.seed)
 
@@ -199,6 +206,10 @@ def main() -> None:
 
                     collided = any(d > 0.001 for d in max_disp.values())
                     success = bool(done) and not collided
+                    fam = family_of(task.name)
+                    attempts_by_family[fam] = attempts_by_family.get(fam, 0) + 1
+                    if success:
+                        kept_by_family[fam] = kept_by_family.get(fam, 0) + 1
 
                     if success:
                         stats["kept"] += 1
@@ -244,7 +255,9 @@ def main() -> None:
                 flush=True,
             )
 
-    summary = {**stats, "elapsed_sec": time.time() - t_start, "out": str(out_dir)}
+    summary = {**stats, "kept_by_family": kept_by_family,
+               "attempts_by_family": attempts_by_family,
+               "elapsed_sec": time.time() - t_start, "out": str(out_dir)}
     (out_dir / "summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False))
     print(f"[collect] 完了: {json.dumps(summary, ensure_ascii=False)}")
     print(f"[collect] 次: uv run build_dataset.py --rollouts {out_dir}")

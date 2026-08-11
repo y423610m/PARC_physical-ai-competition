@@ -70,3 +70,12 @@ def instruction_for(bddl_path) -> str | None:
         return " ".join(m.group(1).split()) if m else None
     except OSError:
         return None
+
+
+_FAMILY_RE = re.compile(r"_(view|light|table|add|moved)_")
+
+
+def family_of(task_name: str) -> str:
+    """タスク名から摂動 family を判定する（集計用）。"""
+    m = _FAMILY_RE.search(task_name)
+    return m.group(1) if m else "plain"

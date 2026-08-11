@@ -36,7 +36,14 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--max-steps", type=int, default=300, help="収集: エピソードの最大ステップ数")
     p.add_argument("--steps", type=int, default=5000, help="学習ステップ数/ラウンド")
     p.add_argument("--batch-size", type=int, default=4)
-    p.add_argument("--eval-episodes", type=int, default=10)
+    p.add_argument("--lr", type=float, default=1e-4,
+                   help="学習率（fine-tune はベースからの逸脱が本番劣化を招くため控えめが既定）")
+    p.add_argument("--rephrase-p", type=float, default=0.5,
+                   help="データセット化時に指示文を言い換える確率")
+    p.add_argument("--gate-seed", type=int, default=999,
+                   help="held-out 検証 sweep の固定 seed（収集 seed と重ならないこと）")
+    p.add_argument("--gate-tasks", type=int, default=15,
+                   help="検証 sweep のスイートごとのタスク数（view 込みの広域分布）")
     p.add_argument("--seed", type=int, default=42, help="ラウンド i の収集 seed = seed + i")
     p.add_argument(
         "--regress-tolerance", type=float, default=0.10,
@@ -69,15 +76,22 @@ def restore_model(src: Path) -> None:
     subprocess.run(["cp", "-al", str(src), str(MODEL_DIR)], check=True)
 
 
-def evaluate(n_episodes: int, save_as: Path) -> float:
-    """eval.sh で Track1 を評価し、結果 JSON を保存して平均成功率を返す。"""
-    run(["bash", "eval.sh", "--n-episodes", n_episodes, "--max-steps", 600], "eval")
-    shutil.copy2(RESULTS_JSON, save_as)
-    result = json.loads(save_as.read_text())
-    track = result["tracks"][0]
-    if track["overall_metrics"].get("error"):
-        raise RuntimeError(f"評価が error 扱いになりました: {save_as}")
-    return float(track["overall_metrics"]["mean_success_rate"])
+def gate_sweep(args, out: Path) -> dict:
+    """held-out 検証: 固定 seed の view 込み広域サンプルで clean success を測る。
+
+    4 example タスク評価は本番と 2 回逆相関した実績があるため、gating は
+    摂動全 family を含むこの sweep を正とする（学習には使わない）。
+    """
+    run(["bash", "collect.sh",
+         "--max-tasks", args.gate_tasks,
+         "--episodes-per-task", 2,
+         "--max-steps", args.max_steps,
+         "--seed", args.gate_seed,
+         "--out", out], "gate-sweep")
+    s = json.loads((out / "summary.json").read_text())
+    total = s["kept"] + s["goal_but_collision"] + s["no_goal"]
+    s["clean_success_rate"] = s["kept"] / total if total else 0.0
+    return s
 
 
 def main() -> None:
@@ -94,12 +108,17 @@ def main() -> None:
             json.dumps(summary, indent=2, ensure_ascii=False, default=str)
         )
 
-    log(f"開始: {run_dir}（{args.rounds} ラウンド）")
-    log("ラウンド 0: 現在のモデルの基準評価")
-    score = evaluate(args.eval_episodes, run_dir / "round0_eval.json")
-    summary["rounds"].append({"round": 0, "mean_success_rate": score})
+    from torch.utils.tensorboard import SummaryWriter
+
+    tb = SummaryWriter(log_dir=str(HERE / "outputs" / "tb" / f"rl_{run_dir.name}"))
+    log(f"開始: {run_dir}（{args.rounds} ラウンド）TensorBoard: rl_{run_dir.name}")
+    log("ラウンド 0: 現在のモデルの基準評価（held-out 広域 sweep）")
+    gate0 = gate_sweep(args, run_dir / "gate_round0")
+    score = gate0["clean_success_rate"]
+    tb.add_scalar("gate/clean_success", score, 0)
+    summary["rounds"].append({"round": 0, "gate": gate0})
     save_summary()
-    log(f"基準成功率: {score:.1%}")
+    log(f"基準 clean success: {score:.1%}")
 
     rollout_dirs = [p for p in args.extra_rollouts]
 
@@ -124,7 +143,12 @@ def main() -> None:
         collect_summary = json.loads((round_rollouts / "summary.json").read_text())
         entry["collect"] = collect_summary
         kept = collect_summary["kept"]
-        log(f"収集: {kept} エピソード採用")
+        total = kept + collect_summary["goal_but_collision"] + collect_summary["no_goal"]
+        tb.add_scalar("collect/kept", kept, i)
+        tb.add_scalar("collect/kept_rate", kept / total if total else 0.0, i)
+        for fam, k in collect_summary.get("kept_by_family", {}).items():
+            tb.add_scalar(f"collect/kept_{fam.replace('/', '_')}", k, i)
+        log(f"収集: {kept} エピソード採用（{kept / total if total else 0:.1%}）")
         if kept == 0:
             entry["stopped"] = "no_episodes_kept"
             summary["rounds"].append(entry)
@@ -137,7 +161,8 @@ def main() -> None:
         dataset_dir = HERE / "datasets" / f"{run_dir.name}_r{i}"
         run(
             [sys.executable, "build_dataset.py",
-             "--rollouts", *rollout_dirs, "--out", dataset_dir],
+             "--rollouts", *rollout_dirs, "--out", dataset_dir,
+             "--rephrase-p", args.rephrase_p],
             "build-dataset",
         )
 
@@ -145,14 +170,18 @@ def main() -> None:
         run(
             [sys.executable, "train.py", "--resume",
              "--dataset-root", dataset_dir,
-             "--steps", args.steps, "--batch-size", args.batch_size],
+             "--steps", args.steps, "--batch-size", args.batch_size,
+             "--lr", args.lr],
             "train",
         )
 
-        # 4) 評価 + gating
-        new_score = evaluate(args.eval_episodes, run_dir / f"round{i}_eval.json")
-        entry["mean_success_rate"] = new_score
-        log(f"ラウンド {i} 成功率: {new_score:.1%}（前: {score:.1%}）")
+        # 4) held-out 広域 sweep で gating
+        gate = gate_sweep(args, run_dir / f"gate_round{i}")
+        new_score = gate["clean_success_rate"]
+        entry["gate"] = gate
+        tb.add_scalar("gate/clean_success", new_score, i)
+        tb.flush()
+        log(f"ラウンド {i} clean success: {new_score:.1%}（前: {score:.1%}）")
 
         if new_score < score - args.regress_tolerance:
             log(f"退行（{score:.1%} → {new_score:.1%} > 許容 {args.regress_tolerance:.0%}）。"

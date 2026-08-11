@@ -29,6 +29,10 @@ def parse_args() -> argparse.Namespace:
                    help="collect.py の出力ディレクトリ（複数可）")
     p.add_argument("--out", type=Path, default=None,
                    help="データセット保存先（既定: datasets/rl_<日時>）")
+    p.add_argument(
+        "--rephrase-p", type=float, default=0.0,
+        help="指示文をルールベースで言い換える確率（エピソード単位・決定的）。0 で無効",
+    )
     p.add_argument("--include-failures", action="store_true",
                    help="fail エピソードも含める（通常は使わない）")
     return p.parse_args()
@@ -69,9 +73,17 @@ def main() -> None:
         use_videos=True,
     )
 
+    rephrased = 0
     for i, npz_path in enumerate(episodes):
         ep = np.load(npz_path, allow_pickle=True)
         instruction = str(ep["instruction"])
+        if args.rephrase_p > 0:
+            from instruction_aug import paraphrase
+
+            new_instruction = paraphrase(instruction, npz_path.name, args.rephrase_p)
+            if new_instruction != instruction:
+                rephrased += 1
+                instruction = new_instruction
         n = len(ep["actions"])
         for t in range(n):
             state = np.concatenate([
@@ -92,7 +104,7 @@ def main() -> None:
         print(f"[dataset] {i + 1}/{len(episodes)}: {npz_path.name} ({n} frames)", flush=True)
 
     dataset.finalize()
-    print(f"[dataset] 完了: {out}  ({len(episodes)} エピソード)")
+    print(f"[dataset] 完了: {out}  ({len(episodes)} エピソード, 言い換え {rephrased})")
     print(f"[dataset] 次: uv run train.py --resume --dataset-root {out}")
 
 

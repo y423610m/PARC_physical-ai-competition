@@ -231,6 +231,8 @@ def main() -> None:
                             gripper_qpos=np.asarray(grip, dtype=np.float32),
                             actions=np.asarray(actions, dtype=np.float32),
                             instruction=instruction,
+                            goal=bool(done),
+                            collided=bool(collided),
                             task_name=task.name,
                             suite=suite,
                             success=success,

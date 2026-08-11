@@ -80,7 +80,8 @@ def main() -> None:
         if args.rephrase_p > 0:
             from instruction_aug import paraphrase
 
-            new_instruction = paraphrase(instruction, npz_path.name, args.rephrase_p)
+            # seed はフルパスから導出（ファイル名だけではタスク間で衝突し決定が相関する）
+            new_instruction = paraphrase(instruction, str(npz_path), args.rephrase_p)
             if new_instruction != instruction:
                 rephrased += 1
                 instruction = new_instruction

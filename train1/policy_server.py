@@ -114,7 +114,7 @@ class MyPolicy(BasePolicy):
         # チャンクの前半だけ実行して再計画の頻度を上げる（既定 25 / chunk_size 50）。
         # ローカル A/B (n=10): 成功率 5%→65%、path length 半減。本番は GPU 推論のため
         # 再計画 2 倍のレイテンシコストは無視できる。0 で無効化。
-        n_action_steps = int(os.environ.get("N_ACTION_STEPS", "25"))
+        n_action_steps = int(os.environ.get("N_ACTION_STEPS", "20"))
         if n_action_steps > 0:
             config.n_action_steps = min(n_action_steps, config.chunk_size)
 

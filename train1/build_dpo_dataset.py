@@ -17,7 +17,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 
-from instruction_aug import paraphrase  # noqa: E402
+from instruction_bank import rephrase as paraphrase  # noqa: E402
 from policy_server import _quat2axisangle  # noqa: E402
 
 FPS = 20
@@ -28,6 +28,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--rollouts", type=Path, nargs="+", required=True)
     p.add_argument("--out", type=Path, default=None)
     p.add_argument("--rephrase-p", type=float, default=0.5, help="正例の指示文言い換え確率")
+    p.add_argument("--neg-only", action="store_true", help="負例データセットのみ作る（正例は既存を使う）")
     return p.parse_args()
 
 
@@ -93,7 +94,8 @@ def main() -> None:
     print(f"[dpo-dataset] 正例 {len(pos)}, 負例（goal+collision）{len(neg)}")
     if not pos or not neg:
         raise SystemExit("正例または負例が不足しています（--keep-failures 付きで収集したか確認）")
-    build(pos, Path(str(out) + "_pos"), args.rephrase_p)
+    if not args.neg_only:
+        build(pos, Path(str(out) + "_pos"), args.rephrase_p)
     build(neg, Path(str(out) + "_neg"), 0.0)  # 負例は挙動が対象のため言い換えない
     print(f"[dpo-dataset] 次: uv run train_dpo.py --pos {out}_pos --neg {out}_neg")
 

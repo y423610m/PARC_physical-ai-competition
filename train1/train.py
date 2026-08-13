@@ -80,6 +80,8 @@ def parse_args() -> argparse.Namespace:
     )
     p.add_argument("--merge-only", action="store_true", help="既存 checkpoint のマージのみ実行")
     p.add_argument("--cpu", action="store_true", help="GPU なしでも実行を許可（デバッグ用・非常に遅い）")
+    p.add_argument("--image-transforms", action="store_true",
+                   help="学習時の画像拡張（ColorJitter 等）を有効化 — ドメインランダム化の追加")
     p.add_argument(
         "--resume", action="store_true",
         help="--merged-dir（既定: model_weights/model）の既存重みを初期値として継続学習する"
@@ -215,6 +217,7 @@ def run_training(args: argparse.Namespace, base_model: Path, episodes: list[int]
         f"--policy.scheduler_decay_steps={args.steps}",
         *dataset_args(args, episodes),
         "--dataset.use_imagenet_stats=false",
+        *(["--dataset.image_transforms.enable=true"] if args.image_transforms else []),
         "--dataset.video_backend=torchcodec",
         f"--output_dir={args.output_dir}",
         "--job_name=train0_smolvla_lora",

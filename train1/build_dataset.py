@@ -78,7 +78,7 @@ def main() -> None:
         ep = np.load(npz_path, allow_pickle=True)
         instruction = str(ep["instruction"])
         if args.rephrase_p > 0:
-            from instruction_aug import paraphrase
+            from instruction_bank import rephrase as paraphrase
 
             # seed はフルパスから導出（ファイル名だけではタスク間で衝突し決定が相関する）
             new_instruction = paraphrase(instruction, str(npz_path), args.rephrase_p)

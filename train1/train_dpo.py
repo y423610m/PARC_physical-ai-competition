@@ -46,6 +46,10 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--log-freq", type=int, default=50)
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--merged-dir", type=Path, default=HERE / "model_weights" / "model")
+    p.add_argument("--init-dir", type=Path, default=None,
+                   help="学習開始の重みディレクトリ（省略時はベースモデル）")
+    p.add_argument("--ref-dir", type=Path, default=None,
+                   help="参照アンカーの重みディレクトリ（省略時はベースモデル）")
     return p.parse_args()
 
 
@@ -81,19 +85,21 @@ def main() -> None:
     from safetensors import safe_open
 
     base = fetch_base_model()
+    init_dir = args.init_dir or base
+    ref_dir = args.ref_dir or base
     pos_meta = LeRobotDatasetMetadata(repo_id=f"local/{args.pos.name}", root=args.pos)
 
-    def load_policy():
-        cfg = PreTrainedConfig.from_pretrained(base)
-        cfg.pretrained_path = str(base)
+    def load_policy(src):
+        cfg = PreTrainedConfig.from_pretrained(src)
+        cfg.pretrained_path = str(src)
         cfg.device = device
         cfg.input_features = {}
         cfg.output_features = {}
         return make_policy(cfg, ds_meta=pos_meta), cfg
 
-    print("[dpo] ポリシー（学習側 + 参照側）をロード", flush=True)
-    policy, cfg = load_policy()
-    ref_policy, _ = load_policy()
+    print(f"[dpo] init={init_dir} ref={ref_dir}", flush=True)
+    policy, cfg = load_policy(init_dir)
+    ref_policy, _ = load_policy(ref_dir)
     ref_policy.eval()
     for p_ in ref_policy.parameters():
         p_.requires_grad_(False)

@@ -144,6 +144,15 @@ class MyPolicy(BasePolicy):
         self.smooth_alpha = float(os.environ.get("SMOOTH_ALPHA", "0.7"))
         self._prev_action: np.ndarray | None = None
 
+        # ACT 流の temporal ensembling: k ステップごとに 50 ステップのチャンクを推論し、
+        # 現在時刻をカバーする全チャンクの予測を指数重み平均する。
+        # 再計画の高頻度化（成功率）と平均化（jerk/SPARC）を同時に得る。GPU 前提。
+        # 0 で無効（従来の select_action 経路）。
+        self.ensemble_k = int(os.environ.get("ENSEMBLE_K", "0"))
+        self.ensemble_m = float(os.environ.get("ENSEMBLE_M", "0.05"))
+        self._chunks: list[tuple[int, np.ndarray]] = []  # (誕生ステップ, (50,7))
+        self._t = 0
+
     def _smooth(self, action: np.ndarray) -> np.ndarray:
         if self.smooth_alpha <= 0 or self.smooth_alpha >= 1:
             return action
@@ -215,6 +224,24 @@ class MyPolicy(BasePolicy):
 
         with self.torch.inference_mode():
             batch = self.preprocessor(batch)
+            if self.ensemble_k > 0:
+                if self._t % self.ensemble_k == 0:
+                    chunk = self.policy.predict_action_chunk(batch)  # (1, 50, 7)
+                    chunk = self.postprocessor(chunk)
+                    arr = np.asarray(chunk.squeeze(0).float().cpu().numpy(), dtype=np.float32)
+                    self._chunks.append((self._t, arr))
+                horizon = self._chunks[0][1].shape[0] if self._chunks else 50
+                self._chunks = [(b, c) for b, c in self._chunks if self._t - b < c.shape[0]]
+                num = np.zeros(7, dtype=np.float64)
+                den = 0.0
+                for born, c in self._chunks:
+                    age = self._t - born
+                    w = float(np.exp(-self.ensemble_m * age))
+                    num += w * c[age][:7]
+                    den += w
+                self._t += 1
+                raw = (num / den).astype(np.float32)
+                return self._smooth(raw)
             action = self.policy.select_action(batch)
             action = self.postprocessor(action)
 
@@ -225,6 +252,8 @@ class MyPolicy(BasePolicy):
         self.instruction = instruction
         self.policy.reset()  # action chunk キューをクリア
         self._prev_action = None  # EMA フィルタもエピソード境界でリセット
+        self._chunks = []
+        self._t = 0
 
 
 # ============================================================

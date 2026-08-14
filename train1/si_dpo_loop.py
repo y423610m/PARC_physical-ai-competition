@@ -30,6 +30,8 @@ def parse_args():
                    default=HERE / "outputs" / "rl_runs" / "20260813_013616" / "round2_model_before",
                    help="開始重み（既定: RL v3-R1 = ローカル最高 55.6%）")
     p.add_argument("--seed0", type=int, default=80)
+    p.add_argument("--extra-pools", type=Path, nargs="*", default=[],
+                   help="累積データに常に含める既存ロールアウトディレクトリ")
     return p.parse_args()
 
 
@@ -76,7 +78,7 @@ def main():
     tb = SummaryWriter(log_dir=str(HERE / "outputs" / "tb" / f"sidpo_{run.name}"))
 
     # 累積データプール（正例は build_dataset の ep*_ok 選別、負例はフラグで選別）
-    pools = [HERE / "rollouts" / "dpo_round1", HERE / "rollouts" / "dpo_v3_data"]
+    pools = [HERE / "rollouts" / "dpo_round1", HERE / "rollouts" / "dpo_v3_data"] + list(args.extra_pools)
 
     restore_src = args.init_weights
     log(f"開始重み: {restore_src}")

@@ -214,6 +214,7 @@ def main() -> None:
     print(f"[dpo] {restored} テンソルをベース dtype に復元", flush=True)
 
     merged = merged.to("cpu")
+    merged.config.use_peft = False
     merged.config.pretrained_path = None
     merged.config.device = None
     shutil.rmtree(args.merged_dir, ignore_errors=True)

@@ -141,14 +141,14 @@ class MyPolicy(BasePolicy):
         # 姿勢 6 次元への EMA ローパスフィルタ（チャンク境界のジャーク低減、既定 0.7）。
         # グリッパは開閉の即応性が必要なためフィルタしない。0 で無効化。
         # N_ACTION_STEPS=25 との組でローカル A/B: 成功率 75%、jerk -19%（n=10）。
-        self.smooth_alpha = float(os.environ.get("SMOOTH_ALPHA", "0.7"))
+        self.smooth_alpha = float(os.environ.get("SMOOTH_ALPHA", "0"))
         self._prev_action: np.ndarray | None = None
 
         # ACT 流の temporal ensembling: k ステップごとに 50 ステップのチャンクを推論し、
         # 現在時刻をカバーする全チャンクの予測を指数重み平均する。
         # 再計画の高頻度化（成功率）と平均化（jerk/SPARC）を同時に得る。GPU 前提。
         # 0 で無効（従来の select_action 経路）。
-        self.ensemble_k = int(os.environ.get("ENSEMBLE_K", "0"))
+        self.ensemble_k = int(os.environ.get("ENSEMBLE_K", "3"))
         self.ensemble_m = float(os.environ.get("ENSEMBLE_M", "0.05"))
         self._chunks: list[tuple[int, np.ndarray]] = []  # (誕生ステップ, (50,7))
         self._t = 0

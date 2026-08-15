@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><title>PARC2026 Track1 提出モデル レポート</title>
+<style>
+@page { size: A4; margin: 9mm 11mm; }
+* { box-sizing: border-box; }
+body { font-family: "Noto Sans CJK JP","Noto Sans JP","Noto Serif CJK JP",sans-serif;
+       font-size: 8.0pt; line-height: 1.34; color: #111; margin: 0; }
+h1 { font-size: 13pt; margin: 0 0 1mm; border-bottom: 1.4pt solid #222; padding-bottom: 1mm; }
+h2 { font-size: 9.4pt; margin: 2.4mm 0 1mm; border-left: 3pt solid #444; padding-left: 2mm; }
+h3 { font-size: 8.8pt; margin: 2.4mm 0 1mm; color: #222; }
+p, li { margin: 0.7mm 0; }
+ol, ul { margin: 0.8mm 0 0.8mm 4.6mm; padding: 0; }
+li { padding-left: 0.4mm; }
+table { width: 100%; border-collapse: collapse; margin: 1mm 0 1.6mm; }
+th, td { border: 0.4pt solid #999; padding: 0.7mm 1.2mm; vertical-align: top; text-align: left; }
+th { background: #eee; font-weight: 600; white-space: nowrap; }
+th { width: 30%; }
+table.narrow th { width: 42%; }
+table.lic th { width: 60%; white-space: normal; }
+table.lic td { width: 40%; }
+code, .mono { font-family: "DejaVu Sans Mono",monospace; font-size: 7.2pt; word-break: break-all; }
+.sub { color: #444; font-size: 7.8pt; margin: 0 0 2mm; }
+.formula { font-family: "DejaVu Sans Mono",monospace; font-size: 7.6pt; background: #f4f4f4;
+           padding: 1mm 2mm; margin: 1mm 0; border-left: 2pt solid #bbb; }
+.two { display: flex; gap: 4mm; }
+.two > * { flex: 1; min-width: 0; }
+strong { font-weight: 600; }
+</style></head><body>
+
+<h1>PARC 2026 予選 Track 1 提出モデル レポート</h1>
+<p class="sub">提出ファイル: <span class="mono">submission_20260814_173519.zip</span></p>
+
+<h2>1. モデル情報</h2>
+<table>
+<tr><th>モデル名 / バージョン</th><td>SmolVLA-SIDPO v1（自己模倣 + 選好学習による追加学習版）</td></tr>
+<tr><th>ベースモデル</th><td>SmolVLA（<span class="mono">lerobot/smolvla_libero_plus</span>）</td></tr>
+<tr><th>ベース重みの入手元</th><td><span class="mono">https://huggingface.co/lerobot/smolvla_libero_plus</span>（Hugging Face Hub）</td></tr>
+<tr><th>使用した重みの revision</th><td><span class="mono">7bb70aa5bc92b82c9239142775d3a173103567ff</span></td></tr>
+<tr><th>同梱 VLM</th><td><span class="mono">HuggingFaceTB/SmolVLM2-500M-Video-Instruct</span>（revision <span class="mono">7b375e1b73b1</span>）。トークナイザ／プロセッサ設定のみ同梱し、VLM 重みは本体 checkpoint に含む</td></tr>
+<tr><th>提出 zip の SHA256</th><td><span class="mono">7a9066eccca01a4ba97b8a97cbaff1c0a493f2642b4512f4deac0a3aeec27523</span></td></tr>
+<tr><th>checkpoint の SHA256<br><span class="mono" style="font-size:6.8pt">model_weights/model/model.safetensors</span></th><td><span class="mono">556bcb4ed9b322e54afa2d73adf1314448b97f3e5062f60b1fed790089afe20a</span></td></tr>
+<tr><th>モデル構成</th><td>SmolVLA: VLM 16 層 + action expert、flow matching による行動生成。総パラメータ約 <strong>450M</strong>、bf16 保存</td></tr>
+<tr><th>入力</th><td><span class="mono">agentview_image</span> / <span class="mono">robot0_eye_in_hand_image</span>（各 128×128×3、180° 回転して入力）、状態 8 次元 <span class="mono">[eef_pos(3), eef 姿勢の軸角(3), gripper_qpos(2)]</span>、言語指示</td></tr>
+<tr><th>出力</th><td>7 次元 <span class="mono">[dx, dy, dz, droll, dpitch, dyaw, gripper]</span></td></tr>
+<tr><th>推論デバイス</th><td>GPU（利用不可時は CPU に自動フォールバック）</td></tr>
+</table>
+
+<h3>推論方式（Action chunk）</h3>
+<ul>
+<li><strong>Action chunk: あり。chunk 長 = 50</strong>（<span class="mono">chunk_size = 50</span>）。</li>
+<li>50 ステップを丸ごと開ループ実行せず、<strong>temporal ensembling</strong> を用いる:
+  <strong>3 ステップごと</strong>に最新観測から新しい 50 ステップ chunk を推論し（<span class="mono">ENSEMBLE_K=3</span>）、
+  現在時刻をカバーする全ての有効 chunk の予測を、chunk 内経過ステップ数 <span class="mono">a</span> に対する
+  指数重み <span class="mono">w = exp(−m·a)</span>（<span class="mono">m = 0.05</span>）で加重平均して 1 ステップ分を出力する。</li>
+<li>エピソード開始時（<span class="mono">/reset</span>）に chunk バッファを初期化する。重い推論は 1 リクエスト内で完結し、
+  GPU では 10 秒制限に対し十分な余裕がある（CPU 実行時でも最大約 2.3 秒）。</li>
+</ul>
+
+<h2>2. 学習情報</h2>
+<h3>使用した学習データ（すべて自己収集・自己生成）</h3>
+<p>外部の人手デモ・公開デモデータセットは学習に使用していない。LIBERO-plus シミュレータ上で
+<strong>学習中のポリシー自身をロールアウトさせ、成功エピソードのみを採用</strong>して学習データとした。</p>
+<ul>
+<li><strong>採否基準は本番採点と同一</strong>: ゴール条件達成 <strong>かつ</strong> 操作対象（BDDL の
+<span class="mono">:obj_of_interest</span>）以外の全物体の初期位置からの変位（xyz 絶対値和）の最大値が
+<strong>1 mm 以下</strong>。衝突したエピソードはゴール達成であっても正例から除外する。</li>
+<li><strong>ドメインランダム化</strong>: LIBERO-plus の摂動バリアントを無作為サンプルして収集。
+カメラ視点シフト（観測ノイズを含む）・照明条件・背景／テーブルテクスチャ・妨害物追加・物体配置変更・無摂動を含み、
+収集全体では視点摂動が最大の割合を占める。</li>
+<li><strong>指示文の言い換え</strong>: 事前作成の言い換えテンプレート集（文型ごとに約 10 通り、対象物・目的地のスロットを保持）から
+エピソード単位で確率 0.6 で置換し、言語表現に対する頑健性を高めた。</li>
+<li><strong>選好学習用の負例</strong>: 「ゴールは達成したが衝突した」エピソードを別途保存して負例に用いた（累積 100 本超）。</li>
+</ul>
+<table class="narrow">
+<tr><th>最終段の学習データセット: エピソード数</th><td>1,308</td></tr>
+<tr><th>フレーム数</th><td>187,218（20 fps 記録）</td></tr>
+<tr><th>異なるタスク指示数</th><td>224</td></tr>
+<tr><th>累積収集規模</th><td>成功エピソード 約 2,600 本以上（各段階で累積プールとして再利用）</td></tr>
+</table>
+
+<h3>学習方法</h3>
+<p>ベース重みから <strong>自己模倣（SI: 自己収集した成功エピソードの behavior cloning）</strong> を複数ラウンド行い、
+続けて <strong>SI → DPO → SI</strong> の交互ループを実施した。</p>
+<ul>
+<li><strong>SI</strong>: 現ポリシーで新規収集 → 過去分と合わせた累積データセットを構築 → 行動クローニングで追加学習。
+データセット構築時に指示文の言い換えを適用し、学習時に画像拡張（ColorJitter 系）を有効化。</li>
+<li><strong>DPO（衝突への罰則）</strong>: 「クリーン成功」を正例、「ゴール達成だが衝突」を負例とし、flow matching 損失に対する対照学習を行う。
+凍結した参照モデル（直前段階の重み）を基準とし、挙動の過度な逸脱を抑制する。</li>
+</ul>
+<div class="formula">loss = softplus( β · [ (L⁺ − L⁺_ref) − (L⁻ − L⁻_ref) ] ) + α · L⁺</div>
+<ul>
+<li>各段階の後に、<strong>学習に使用していない held-out タスク群</strong>（固定 seed、視点摂動を含む広域サンプル、90 エピソード）で
+「衝突なし成功率」を測定し、退行時は直前のスナップショットへ自動ロールバックする運用とした。</li>
+</ul>
+
+<h3>学習ステップ数・学習対象・主なハイパーパラメータ</h3>
+<table class="narrow">
+<tr><th>学習ステップ数（合計）</th><td>約 28,600 steps（SI 各段 4,000〜5,000 steps × 5 段 + DPO 段 600 steps）</td></tr>
+<tr><th>学習対象の区分</th><td><strong>LoRA</strong>（Full fine-tuning ではない）</td></tr>
+<tr><th>LoRA 設定</th><td><span class="mono">r = 16</span>, <span class="mono">lora_alpha = 16</span></td></tr>
+<tr><th>学習対象パラメータ</th><td>action expert のみ（<span class="mono">train_expert_only=true</span>、vision encoder は凍結 <span class="mono">freeze_vision_encoder=true</span>）。学習可能パラメータ 約 743K / 全体 約 450M</td></tr>
+<tr><th>学習率</th><td>1e-4（cosine decay、warmup 100 steps、最終 1e-5）</td></tr>
+<tr><th>バッチサイズ</th><td>4（DPO 段は正例・負例それぞれ 2）</td></tr>
+<tr><th>DPO ハイパーパラメータ</th><td>β = 0.5、BC アンカー項 α = 1.5</td></tr>
+<tr><th>混合精度 / 学習後処理</th><td>bf16。LoRA をベース重みへマージ後、ベースと同じ dtype（bf16 主体）へ復元して保存</td></tr>
+</table>
+
+<h2>3. 学習・推論時の工夫点</h2>
+<ol>
+<li><strong>採点基準と一致した学習信号</strong>: 収集フィルタを採点の成功判定（ゴール達成かつ非対象物体の変位 ≤ 1 mm）と
+完全に一致させ、「衝突を伴う成功」を学習データから排除した。さらに DPO により衝突挙動へ明示的な罰則勾配を与え、
+「タスクは達成するが物体に触れてしまう」挙動を抑制した。</li>
+<li><strong>チャンク境界の不連続への対処</strong>: 50 ステップ chunk を丸ごと開ループ実行すると chunk 境界で行動が不連続になり、
+軌道の滑らかさ（jerk 等）が悪化する。重なり合う複数 chunk の予測を指数重みで平均する temporal ensembling により、
+境界の不連続を構造的に解消しつつ実効的な再計画頻度を高めた。</li>
+<li><strong>広いドメインランダム化</strong>: 視点・照明・テクスチャ・妨害物・配置変更を含む全摂動カテゴリから
+タスクバリアントを無作為抽出して収集し、特定条件への過適合を避けた。</li>
+<li><strong>言語指示の頑健化</strong>: 事前作成の言い換え候補集（文型ごとに約 10 通り）で指示文を確率的に置換し、
+表現の揺れに対する頑健性を高めた。</li>
+<li><strong>held-out 評価による段階的検証</strong>: 各学習段階を、学習に使用していない固定 seed の広域スイープで評価し、
+退行時は自動ロールバックすることで追加学習による性能劣化を防いだ。</li>
+<li><strong>採点環境互換性の確保</strong>: 採点環境（Python 3.10・外部通信遮断・提出物専用 venv・非特権ユーザー実行）で確実に起動するよう、
+Python 3.10 互換に調整した LeRobot 本体を <span class="mono">vendor/</span> に同梱し、トークナイザ／プロセッサ設定をオフラインで解決できるよう同梱、
+全ファイルを world-readable に正規化、マージ後の重みを bf16 に維持した。提出前に本番同等構成
+（CUDA 13.0.3 / システム Python 3.10 / <span class="mono">--system-site-packages</span> venv / GPU EGL）のコンテナで起動・推論・評価を確認している。</li>
+</ol>
+
+<h2>4. 権利関係</h2>
+<table class="lic">
+<tr><th>ベースモデル <span class="mono">lerobot/smolvla_libero_plus</span></th><td>Apache-2.0</td></tr>
+<tr><th>VLM <span class="mono">SmolVLM2-500M-Video-Instruct</span></th><td>Apache-2.0</td></tr>
+<tr><th>学習データ</th><td><strong>自己生成</strong>（LIBERO-plus シミュレータ上で本モデル自身のロールアウトにより生成）。外部データセットの再配布物は提出物に含まない。生成基盤である LIBERO は MIT License（Copyright (c) 2023 Lifelong Robot Learning）、LIBERO-plus はリポジトリにライセンス表記がなく、LIBERO 由来部分には MIT License が及ぶ</td></tr>
+<tr><th>同梱した第三者コード <span class="mono">lerobot 0.6.0</span>（<span class="mono">vendor/lerobot</span>）</th><td>Apache-2.0（Python 3.10 互換のための小規模な改変を加えて同梱）</td></tr>
+<tr><th>その他の依存<br><span style="font-size:7.4pt">(requirements.txt: torch, torchvision, transformers, accelerate, einops, draccus, safetensors, huggingface-hub, opencv-python-headless, Pillow, gymnasium, num2words 等)</span></th><td>Apache-2.0 / BSD-3-Clause / MIT（各配布元の表記に従う）</td></tr>
+<tr><th>シミュレータ（学習データ生成に使用・提出物には非同梱）</th><td>MuJoCo: Apache-2.0、robosuite: MIT License</td></tr>
+</table>
+
+
+<h2>5. 提出物の構成</h2>
+<p><span class="mono">policy_server.py</span>（推論サーバー: checkpoint ロード + action chunk / temporal ensembling）、
+<span class="mono">requirements.txt</span>（提出物専用 venv 用。<span class="mono">git+</span>・<span class="mono">--index-url</span> 等の外部ソース指定は不使用）、
+<span class="mono">model_weights/model/</span>（マージ済み checkpoint、LeRobot 形式・bf16・約 907 MB）、
+<span class="mono">model_weights/vlm/</span>（トークナイザ／プロセッサ設定、約 4.7 MB）、
+<span class="mono">vendor/lerobot/</span>（LeRobot 0.6.0 の Python 3.10 互換調整版）。zip 全体で約 688 MB。</p>
+
+</body></html>

@@ -1,8 +1,15 @@
 # PARC 2026 Track 1 — SmolVLA self-improvement pipeline
 
-A vision-language-action policy for the [PARC 2026](https://github.com/matsuolab/PARC2026_pre)
-preliminary round (Track 1: robot manipulation in LIBERO / MuJoCo), together with the
+My entry for the **[Physical AI Competition (PARC 2026)](https://weblab.t.u-tokyo.ac.jp/physical-ai-competition)**,
+hosted by the Matsuo Lab, University of Tokyo — a vision-language-action policy for the
+preliminary round's Track 1 (robot manipulation in LIBERO / MuJoCo), together with the whole
 training and serving pipeline used to build it.
+
+The preliminary round has now concluded, so this repository is published in full: the code,
+the trained models, and an unedited engineering log of what worked, what failed, and why.
+Submissions were graded on a partly undisclosed task set by an
+[official evaluation kit](https://github.com/matsuolab/PARC2026_pre), which is fetched at
+setup time rather than vendored here.
 
 **Final leaderboard score: 0.2355** — 4.7× the 0.05 obtained by the stock base model with the
 kit's reference serving code, reached without changing the base model class (SmolVLA, 450 M params).
@@ -72,7 +79,8 @@ REPORT.md                 competition report for the submitted model (Japanese)
 ## Quick start
 
 Requires [pixi](https://pixi.sh), [uv](https://docs.astral.sh/uv/), an NVIDIA GPU, and the
-competition kit checked out at `PARC2026_pre/` (not included; see its own repository).
+[competition kit](https://github.com/matsuolab/PARC2026_pre) checked out at `PARC2026_pre/`
+(not included here).
 
 ```bash
 cd PARC2026_pre && bash setup.sh   # evaluation environment (one time, 10–20 min)
